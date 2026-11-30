@@ -64,7 +64,8 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) {
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
 }
-& $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$executable" "/win32icon:$icon" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll (Join-Path $native 'FILEst.cs')
+$sources = (Get-ChildItem -LiteralPath $native -Filter '*.cs' -File).FullName
+& $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$executable" "/win32icon:$icon" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll @sources
 if ($LASTEXITCODE -ne 0) { throw 'La compilazione di FILEst per Windows è fallita.' }
 
 Compress-Archive -LiteralPath $executable -DestinationPath $archive -Force

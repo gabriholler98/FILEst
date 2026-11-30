@@ -1,16 +1,18 @@
 # FILEst
 
-FILEst crea un elenco di nomi senza estensione, uno per riga, e lo copia negli appunti. I file e l’elenco vengono elaborati sul dispositivo.
+FILEst mette i nomi di file e cartelle negli appunti, uno per riga. Il TXT è facoltativo. Tutto viene elaborato sul dispositivo.
 
 ## Windows, anche senza connessione
 
 Apri `FILEst.exe`. Se hai scaricato `FILEst-Windows.zip`, estrailo prima.
 
-Trascina i file nella finestra oppure premi **Seleziona file**. FILEst salva il TXT nella cartella di origine e copia i nomi per **Ctrl+V**. Se trascini file da più cartelle, ciascuna riceve il suo elenco e negli appunti finiscono tutti i nomi. Se esiste già un `FILEst.txt`, il nuovo elenco viene numerato.
+Trascina file e cartelle nella finestra oppure premi **Seleziona file e cartelle**. Ogni cartella selezionata compare con il suo nome completo. Per elencarne i file, incolla il percorso completo nel campo **Percorso della cartella** e premi **Elenca file** o **Invio**. Vengono elencati soltanto i file presenti direttamente a quel livello.
+
+I nomi sono subito pronti per **Ctrl+V**. Spunta **Crea anche il file TXT** per scrivere l’elenco nella cartella di origine, ad esempio `FILEst - App.txt`. Puoi spuntarla anche dopo aver ottenuto l’elenco. Se trascini elementi da più cartelle, ciascuna riceve il suo TXT. Se il nome esiste già, il nuovo TXT viene numerato.
 
 ## Nel browser
 
-Apri FILEst in Chrome o Edge. Seleziona o trascina i file della stessa cartella, poi fai clic su **Salva nella cartella**, scegli la cartella di origine e autorizza il salvataggio. **Copia** e **Scarica TXT** sono disponibili anche quando il browser limita gli appunti o l’accesso alle cartelle.
+Apri FILEst in Chrome o Edge. Puoi trascinare file e cartelle o sceglierli dopo aver autorizzato l’accesso alla cartella di origine. **Elenca tutti i file di una cartella** elenca i file presenti al primo livello della cartella scelta. Per creare il TXT spunta **Crea anche il file TXT**, premi **Salva nella cartella** e autorizza la scrittura. Quando conosce la cartella, FILEst mostra anche **Scarica TXT**.
 
 Dopo la prima visita online, l’app web memorizza i file per funzionare offline. Il browser può anche proporne l’installazione.
 

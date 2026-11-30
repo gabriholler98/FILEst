@@ -9,6 +9,32 @@ using System.Windows.Forms;
 
 namespace FILEst
 {
+    internal sealed class FileListEntry
+    {
+        public string Directory { get; private set; }
+        public string Name { get; private set; }
+
+        public static FileListEntry FromPath(string path)
+        {
+            if (System.IO.Directory.Exists(path))
+            {
+                var folder = new DirectoryInfo(path);
+                return new FileListEntry {
+                    Directory = folder.Parent == null ? folder.FullName : folder.Parent.FullName,
+                    Name = FileList.FolderName(folder)
+                };
+            }
+
+            if (!File.Exists(path)) return null;
+            return FromFile(new FileInfo(path));
+        }
+
+        public static FileListEntry FromFile(FileInfo file)
+        {
+            return new FileListEntry { Directory = file.DirectoryName, Name = FileList.WithoutExtension(file.Name) };
+        }
+    }
+
     internal static class Program
     {
         [STAThread]
@@ -48,9 +74,14 @@ namespace FILEst
         {
             string contents = String.Join(Environment.NewLine, names) + Environment.NewLine;
             byte[] bytes = new UTF8Encoding(false).GetBytes(contents);
+            string folderName = FolderName(new DirectoryInfo(directory));
             for (int number = 1; ; number++)
             {
-                string name = number == 1 ? "FILEst.txt" : "FILEst (" + number + ").txt";
+                string suffix = number == 1 ? ".txt" : " (" + number + ").txt";
+                const string prefix = "FILEst - ";
+                int limit = 255 - prefix.Length - suffix.Length;
+                if (folderName.Length > limit && Char.IsHighSurrogate(folderName[limit - 1])) limit--;
+                string name = prefix + folderName.Substring(0, Math.Min(folderName.Length, limit)) + suffix;
                 string path = Path.Combine(directory, name);
                 if (Directory.Exists(path)) continue;
 
@@ -76,6 +107,11 @@ namespace FILEst
                 }
             }
         }
+
+        public static string FolderName(DirectoryInfo directory)
+        {
+            return directory.Name.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, ':');
+        }
     }
 
     internal sealed class FileListWindow : Form
@@ -92,23 +128,29 @@ namespace FILEst
         private readonly Button copyButton;
         private readonly Button clearButton;
         private readonly Panel dropArea;
+        private readonly CheckBox createTxt;
+        private readonly HashSet<string> savedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private FileListEntry[] entries = new FileListEntry[0];
+        private string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        private string clipboardStatus;
 
         public FileListWindow()
         {
             Text = "FILEst";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(830, 517);
-            MinimumSize = new Size(670, 480);
+            ClientSize = new Size(830, 580);
+            MinimumSize = new Size(670, 540);
             BackColor = Background;
             ForeColor = Ink;
             Font = new Font("Segoe UI", 10);
             AutoScaleMode = AutoScaleMode.Font;
 
-            var frame = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(25, 15, 25, 15), ColumnCount = 1, RowCount = 4 };
+            var frame = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(25, 15, 25, 15), ColumnCount = 1, RowCount = 5 };
             frame.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
             frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
+            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
             frame.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
             Controls.Add(frame);
@@ -120,23 +162,44 @@ namespace FILEst
 
             var intro = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
             intro.Controls.Add(new Label { Text = "Dai file all’elenco.", Font = new Font("Georgia", 29), ForeColor = Green, AutoSize = true, Location = new Point(-3, 0) });
-            intro.Controls.Add(new Label { Text = "Seleziona o trascina i file per creare il TXT e copiare i nomi.", ForeColor = Muted, AutoSize = true, Location = new Point(0, 57) });
+            intro.Controls.Add(new Label { Text = "Seleziona o trascina file e cartelle per copiare i nomi.", ForeColor = Muted, AutoSize = true, Location = new Point(0, 57) });
             frame.Controls.Add(intro, 0, 1);
+
+            var pathRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = new Padding(0, 0, 0, 10) };
+            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 117));
+            pathRow.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
+            pathRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var pathLabel = new Label { Text = "Percorso della cartella", AutoSize = true, Margin = new Padding(0), Font = new Font(Font, FontStyle.Bold) };
+            pathRow.Controls.Add(pathLabel, 0, 0);
+            var folderPath = new TextBox { AccessibleName = "Percorso della cartella", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 8, 0) };
+            pathRow.Controls.Add(folderPath, 0, 1);
+            var listFolder = CreateButton("Elenca file", false);
+            listFolder.Dock = DockStyle.Fill;
+            listFolder.Margin = new Padding(0);
+            listFolder.Click += delegate { ImportFolderContents(folderPath.Text); };
+            folderPath.KeyDown += delegate(object sender, KeyEventArgs key) {
+                if (key.KeyCode != Keys.Enter) return;
+                key.SuppressKeyPress = true;
+                ImportFolderContents(folderPath.Text);
+            };
+            pathRow.Controls.Add(listFolder, 1, 1);
+            frame.Controls.Add(pathRow, 0, 2);
 
             var columns = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
             columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
             columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-            frame.Controls.Add(columns, 0, 2);
+            frame.Controls.Add(columns, 0, 3);
 
             var source = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 2, Padding = new Padding(14), Margin = new Padding(0, 0, 8, 0) };
             source.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
             source.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            source.Controls.Add(new Label { Text = "Aggiungi file", Dock = DockStyle.Fill, Font = new Font(Font, FontStyle.Bold) }, 0, 0);
+            source.Controls.Add(new Label { Text = "Aggiungi file e cartelle", Dock = DockStyle.Fill, Font = new Font(Font, FontStyle.Bold) }, 0, 0);
             columns.Controls.Add(source, 0, 0);
 
             dropArea = new Panel { Dock = DockStyle.Fill, BackColor = SoftGreen };
-            var dropLabel = new Label { Text = "Trascina qui i file", AutoSize = true, ForeColor = Green, Font = new Font("Segoe UI", 12, FontStyle.Bold) };
-            var picker = CreateButton("Seleziona file", true);
+            var dropLabel = new Label { Text = "Trascina file e cartelle", AutoSize = true, ForeColor = Green, Font = new Font("Segoe UI", 12, FontStyle.Bold) };
+            var picker = CreateButton("Seleziona file e cartelle", true);
             picker.Click += SelectFiles;
             dropArea.Controls.Add(dropLabel);
             dropArea.Controls.Add(picker);
@@ -147,20 +210,27 @@ namespace FILEst
             };
             source.Controls.Add(dropArea, 0, 1);
 
-            var output = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 3, Padding = new Padding(14), Margin = new Padding(8, 0, 0, 0) };
+            var output = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 4, Padding = new Padding(14), Margin = new Padding(8, 0, 0, 0) };
             output.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
             output.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
             output.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
             columns.Controls.Add(output, 1, 0);
 
             var listHeading = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            count = new Label { Text = "0 file", Dock = DockStyle.Right, TextAlign = ContentAlignment.TopRight, ForeColor = Muted, Width = 85 };
+            count = new Label { Text = "0 elementi", Dock = DockStyle.Right, TextAlign = ContentAlignment.TopRight, ForeColor = Muted, Width = 100 };
             listHeading.Controls.Add(count);
             listHeading.Controls.Add(new Label { Text = "Elenco nomi", Dock = DockStyle.Left, Font = new Font(Font, FontStyle.Bold), Width = 160 });
             output.Controls.Add(listHeading, 0, 0);
 
-            list = new TextBox { AccessibleName = "Elenco dei nomi senza estensione", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 10), ForeColor = Ink, BackColor = Color.FromArgb(248, 250, 247), BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0) };
+            list = new TextBox { AccessibleName = "Elenco dei nomi di file e cartelle", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 10), ForeColor = Ink, BackColor = Color.FromArgb(248, 250, 247), BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0) };
             output.Controls.Add(list, 0, 1);
+
+            createTxt = new CheckBox { Text = "Crea anche il file TXT", AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
+            createTxt.CheckedChanged += delegate {
+                if (createTxt.Checked && entries.Length > 0) SaveTxt();
+            };
+            output.Controls.Add(createTxt, 0, 2);
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
             copyButton = CreateButton("Copia", true);
@@ -171,18 +241,16 @@ namespace FILEst
                 else SetStatus("Gli appunti sono occupati. Riprova oppure seleziona l’elenco e premi Ctrl+C.");
             };
             clearButton.Click += delegate {
-                list.Clear();
-                count.Text = "0 file";
-                copyButton.Enabled = clearButton.Enabled = false;
+                ClearEntries();
                 SetStatus("Elenco svuotato.");
                 picker.Focus();
             };
             actions.Controls.Add(copyButton);
             actions.Controls.Add(clearButton);
-            output.Controls.Add(actions, 0, 2);
+            output.Controls.Add(actions, 0, 3);
 
-            status = new Label { Dock = DockStyle.Fill, ForeColor = Muted, Margin = new Padding(0, 10, 0, 0), AutoEllipsis = true, Text = "Il TXT verrà creato nella cartella dei file." };
-            frame.Controls.Add(status, 0, 3);
+            status = new Label { Dock = DockStyle.Fill, ForeColor = Muted, Margin = new Padding(0, 10, 0, 0), AutoEllipsis = true, Text = "I nomi verranno copiati negli appunti." };
+            frame.Controls.Add(status, 0, 4);
             RegisterDrop(this);
             ActiveControl = picker;
         }
@@ -196,9 +264,9 @@ namespace FILEst
 
         private void SelectFiles(object sender, EventArgs eventArgs)
         {
-            using (var picker = new OpenFileDialog { Title = "Seleziona file", Multiselect = true, Filter = "Tutti i file (*.*)|*.*", RestoreDirectory = true })
+            using (var picker = new EntryPicker(lastFolder, Icon))
             {
-                if (picker.ShowDialog(this) == DialogResult.OK) ImportFiles(picker.FileNames);
+                if (picker.ShowDialog(this) == DialogResult.OK) ImportFiles(picker.SelectedPaths);
             }
         }
 
@@ -221,35 +289,97 @@ namespace FILEst
 
         private void ImportFiles(IEnumerable<string> paths)
         {
-            string[] files = paths.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            if (files.Length == 0)
+            var imported = paths.Distinct(StringComparer.OrdinalIgnoreCase).Select(FileListEntry.FromPath)
+                .Where(entry => entry != null).ToArray();
+            if (imported.Length == 0)
             {
-                SetStatus("Trascina o seleziona i singoli file da elencare.");
+                SetStatus("Trascina o seleziona i file e le cartelle da elencare.");
                 return;
             }
 
-            list.Text = String.Join(Environment.NewLine, files.Select(path => FileList.WithoutExtension(Path.GetFileName(path))));
-            count.Text = files.Length + " file";
-            copyButton.Enabled = clearButton.Enabled = true;
-            bool copied = CopyList();
-            var results = new List<string>();
-            foreach (var group in files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
+            SetEntries(imported);
+        }
+
+        private void ImportFolderContents(string path)
+        {
+            try
             {
+                string folderPath = path.Trim().Trim('"');
+                if (folderPath.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                {
+                    Uri uri;
+                    if (Uri.TryCreate(folderPath, UriKind.Absolute, out uri) && uri.IsFile) folderPath = uri.LocalPath;
+                }
+                if (folderPath.Length < 3 || !Path.IsPathRooted(folderPath) ||
+                    !(folderPath.StartsWith("\\\\", StringComparison.Ordinal) || folderPath[1] == ':' &&
+                      (folderPath[2] == Path.DirectorySeparatorChar || folderPath[2] == Path.AltDirectorySeparatorChar)))
+                {
+                    SetStatus("Incolla il percorso completo di una cartella.");
+                    return;
+                }
+
+                var folder = new DirectoryInfo(folderPath);
+                var imported = folder.EnumerateFiles().OrderBy(file => file.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(FileListEntry.FromFile).ToArray();
+                if (imported.Length == 0)
+                {
+                    ClearEntries();
+                    SetStatus("La cartella non contiene file.");
+                    return;
+                }
+                SetEntries(imported);
+            }
+            catch (IOException error) { SetStatus("Impossibile leggere la cartella. " + error.Message); }
+            catch (UnauthorizedAccessException error) { SetStatus("Impossibile leggere la cartella. " + error.Message); }
+            catch (ArgumentException error) { SetStatus("Percorso non valido. " + error.Message); }
+            catch (NotSupportedException error) { SetStatus("Percorso non valido. " + error.Message); }
+        }
+
+        private void SetEntries(FileListEntry[] imported)
+        {
+            entries = imported;
+            lastFolder = entries[0].Directory;
+            savedFolders.Clear();
+            list.Text = String.Join(Environment.NewLine, entries.Select(entry => entry.Name));
+            count.Text = entries.Length + (entries.Length == 1 ? " elemento" : " elementi");
+            copyButton.Enabled = clearButton.Enabled = true;
+            clipboardStatus = CopyList() ? "Nomi copiati. Puoi incollarli con Ctrl+V." : "Premi Copia per copiare i nomi negli appunti.";
+            if (createTxt.Checked) SaveTxt();
+            else SetStatus(clipboardStatus);
+        }
+
+        private void ClearEntries()
+        {
+            list.Clear();
+            count.Text = "0 elementi";
+            entries = new FileListEntry[0];
+            savedFolders.Clear();
+            copyButton.Enabled = clearButton.Enabled = false;
+        }
+
+        private void SaveTxt()
+        {
+            var results = new List<string>();
+            foreach (var group in entries.GroupBy(entry => entry.Directory, StringComparer.OrdinalIgnoreCase))
+            {
+                if (savedFolders.Contains(group.Key)) continue;
                 try
                 {
-                    string path = FileList.CreateInFolder(group.Key, group.Select(file => FileList.WithoutExtension(Path.GetFileName(file))));
-                    results.Add("Salvato " + Path.GetFileName(path) + " in «" + new DirectoryInfo(group.Key).Name + "».");
+                    string path = FileList.CreateInFolder(group.Key, group.Select(entry => entry.Name));
+                    savedFolders.Add(group.Key);
+                    results.Add("Salvato " + Path.GetFileName(path) + ".");
                 }
                 catch (IOException error)
                 {
-                    results.Add("Impossibile scrivere in «" + group.Key + "»: " + error.Message);
+                    results.Add("Impossibile scrivere in «" + group.Key + "». " + error.Message);
                 }
                 catch (UnauthorizedAccessException error)
                 {
-                    results.Add("Impossibile scrivere in «" + group.Key + "»: " + error.Message);
+                    results.Add("Impossibile scrivere in «" + group.Key + "». " + error.Message);
                 }
             }
-            results.Add(copied ? "Nomi copiati. Puoi incollarli con Ctrl+V." : "Premi Copia per copiare i nomi negli appunti.");
+            if (results.Count == 0) return;
+            results.Add(clipboardStatus);
             SetStatus(String.Join(Environment.NewLine, results));
         }
 

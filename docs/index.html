@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f6f1">
-  <meta name="description" content="Crea un elenco TXT con i nomi dei tuoi file, senza estensione.">
+  <meta name="description" content="Copia i nomi di file e cartelle e crea un TXT quando ti serve.">
   <title>FILEst — Elenco nomi file</title>
   <link rel="icon" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
@@ -31,35 +31,51 @@
   <main class="shell">
     <section class="intro" aria-labelledby="title">
       <h1 id="title">Dai file<br> <span>all’elenco.</span></h1>
-      <p>Seleziona o trascina i tuoi file. FILEst copia i nomi senza estensione e li prepara per il tuo <strong>.txt</strong>.</p>
+      <p>Seleziona o trascina file e cartelle. FILEst copia i nomi negli appunti e crea un TXT quando ti serve.</p>
     </section>
     <div class="workspace">
       <section class="panel input-panel" aria-labelledby="input-title">
-        <header class="panel-heading"><h2 id="input-title">Aggiungi file</h2></header>
+        <header class="panel-heading"><h2 id="input-title">Aggiungi file e cartelle</h2></header>
         <div id="drop-zone" class="drop-zone">
           <div class="file-art" aria-hidden="true"><i></i><div><svg class="icon"><use href="#icon-file"/></svg></div></div>
-          <p class="drop-title">Trascina qui i file</p>
-          <p class="drop-hint">oppure cercali sul dispositivo</p>
-          <button id="select-files" class="button primary" type="button"><svg class="icon"><use href="#icon-folder"/></svg> Seleziona file</button>
+          <p class="drop-title">Trascina qui file e cartelle</p>
+          <div class="source-actions">
+            <button id="select-files" class="button primary" type="button"><svg class="icon"><use href="#icon-folder"/></svg> <span id="select-label">Seleziona file e cartelle</span></button>
+            <button id="list-folder" class="text-button" type="button" hidden>Elenca tutti i file di una cartella</button>
+          </div>
           <input id="file-input" type="file" multiple hidden>
         </div>
       </section>
       <section class="panel result-panel" aria-labelledby="result-title">
-        <header class="panel-heading"><h2 id="result-title">Elenco nomi</h2><span class="file-count" id="file-count">0 file</span></header>
+        <header class="panel-heading"><h2 id="result-title">Elenco nomi</h2><span class="file-count" id="file-count">0 elementi</span></header>
         <div class="preview" id="preview">
           <div class="empty" id="empty-list"><svg class="icon"><use href="#icon-file"/></svg><p>L’elenco apparirà qui</p></div>
-          <textarea id="file-list" aria-label="Elenco dei nomi senza estensione" spellcheck="false" readonly hidden></textarea>
+          <textarea id="file-list" aria-label="Elenco dei nomi di file e cartelle" spellcheck="false" readonly hidden></textarea>
         </div>
+        <label class="txt-option"><input id="create-txt" type="checkbox" autocomplete="off"> Crea anche il file TXT</label>
         <div class="result-actions">
-          <button id="save-list" class="button primary" type="button" disabled><svg class="icon"><use href="#icon-folder"/></svg> Salva nella cartella</button>
           <button id="copy-list" class="button secondary" type="button" disabled><svg class="icon"><use href="#icon-copy"/></svg> Copia</button>
-          <button id="download-list" class="text-button" type="button" disabled><svg class="icon"><use href="#icon-download"/></svg> Scarica TXT</button>
+          <button id="save-list" class="button primary" type="button" disabled hidden><svg class="icon"><use href="#icon-folder"/></svg> Salva nella cartella</button>
+          <button id="download-list" class="text-button" type="button" disabled hidden><svg class="icon"><use href="#icon-download"/></svg> Scarica TXT</button>
           <button id="clear-list" class="text-button clear" type="button" disabled>Svuota</button>
         </div>
       </section>
     </div>
     <div id="status" class="status" role="status" aria-live="polite"></div>
   </main>
+  <dialog id="entry-picker" aria-labelledby="picker-title">
+    <header class="picker-heading"><h2 id="picker-title">Seleziona file e cartelle</h2><p id="picker-location"></p></header>
+    <div class="picker-navigation">
+      <button id="picker-up" class="button secondary" type="button" disabled>Cartella superiore</button>
+      <button id="picker-all" class="text-button" type="button" disabled>Seleziona tutti</button>
+    </div>
+    <div id="picker-items" class="picker-items"></div>
+    <p id="picker-message" class="picker-message" role="status"></p>
+    <div class="picker-actions">
+      <button id="picker-cancel" class="button secondary" type="button">Annulla</button>
+      <button id="picker-add" class="button primary" type="button" disabled>Aggiungi all’elenco</button>
+    </div>
+  </dialog>
   <footer class="shell site-footer"><p><svg class="icon"><use href="#icon-lock"/></svg> I file e i nomi restano sul tuo dispositivo.</p></footer>
 </body>
 </html>

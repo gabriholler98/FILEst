@@ -1,12 +1,15 @@
 'use strict';
 
 const ui = Object.fromEntries([
-  'drop-zone', 'select-files', 'file-input', 'file-count', 'empty-list', 'file-list',
-  'save-list', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app'
+  'drop-zone', 'select-files', 'select-label', 'file-input', 'file-count', 'empty-list', 'file-list',
+  'create-txt', 'save-list', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app',
+  'list-folder', 'entry-picker', 'picker-location', 'picker-up', 'picker-all', 'picker-items',
+  'picker-message', 'picker-add', 'picker-cancel'
 ].map(id => [id, document.getElementById(id)]));
 
+const canChooseFolder = typeof window.showDirectoryPicker === 'function';
 let batch = null;
-let saving = false;
+let busy = false;
 let installPrompt = null;
 
 function showStatus(message, kind = '') {
@@ -15,15 +18,20 @@ function showStatus(message, kind = '') {
 }
 
 function render() {
-  const count = batch?.files.length ?? 0;
-  ui['file-count'].textContent = `${count} file`;
+  const count = batch?.entries.length ?? 0;
+  ui['file-count'].textContent = `${count} ${count === 1 ? 'elemento' : 'elementi'}`;
   ui['empty-list'].hidden = count > 0;
   ui['file-list'].hidden = count === 0;
   ui['file-list'].value = batch?.text ?? '';
-  for (const id of ['save-list', 'copy-list', 'download-list', 'clear-list']) {
-    ui[id].disabled = count === 0 || saving;
+  for (const id of ['copy-list', 'clear-list']) {
+    ui[id].disabled = count === 0 || busy;
   }
-  ui['select-files'].disabled = saving;
+  for (const id of ['select-files', 'list-folder', 'create-txt']) ui[id].disabled = busy;
+  const withTxt = ui['create-txt'].checked;
+  ui['save-list'].hidden = !withTxt || !canChooseFolder;
+  ui['save-list'].disabled = busy || !batch || batch.saved;
+  ui['download-list'].hidden = !withTxt || !batch?.directory;
+  ui['download-list'].disabled = busy;
 }
 
 function copyWithSelection() {
@@ -50,7 +58,7 @@ async function copyBatch(current, manual = false) {
   } catch {
     if (batch === current && manual) copied = copyWithSelection();
   }
-  if (batch !== current || saving) return;
+  if (batch !== current || busy) return;
   if (copied) {
     showStatus('Nomi copiati negli appunti. Puoi incollarli con Ctrl+V.');
   } else if (manual) {
@@ -60,11 +68,13 @@ async function copyBatch(current, manual = false) {
   }
 }
 
-function importFiles(files) {
-  if (saving || !files.length) return;
+function importEntries(entries, directory = null) {
+  if (!entries.length) return;
   batch = {
-    files,
-    text: files.map(({ file }) => filestNames.withoutExtension(file.name)).join('\n')
+    entries,
+    directory,
+    saved: false,
+    text: entries.map(({ name, kind }) => kind === 'directory' ? name : filestNames.withoutExtension(name)).join('\n')
   };
   render();
   showStatus('Elenco pronto.');
@@ -75,13 +85,13 @@ function txtBlob(text) {
   return new Blob([`${text.replace(/\r?\n/g, '\r\n')}\r\n`], { type: 'text/plain;charset=utf-8' });
 }
 
-async function directoryContainsFiles(directory, files) {
-  for (const { file, handle } of files) {
+async function directoryContainsEntries(directory, entries) {
+  for (const { kind, name, file, handle } of entries) {
     try {
-      const candidate = await directory.getFileHandle(file.name);
+      const candidate = kind === 'directory' ? await directory.getDirectoryHandle(name) : await directory.getFileHandle(name);
       const original = await handle;
       if (original && !await candidate.isSameEntry(original)) return false;
-      if (!original) {
+      if (!original && file) {
         const localFile = await candidate.getFile();
         if (localFile.size !== file.size || localFile.lastModified !== file.lastModified) return false;
       }
@@ -93,9 +103,17 @@ async function directoryContainsFiles(directory, files) {
   return true;
 }
 
+function outputName(directory, number = 1) {
+  const prefix = 'FILEst - ';
+  const suffix = number === 1 ? '.txt' : ` (${number}).txt`;
+  const maxLength = 255 - prefix.length - suffix.length;
+  const folder = directory.name.slice(0, maxLength).replace(/[\uD800-\uDBFF]$/, '');
+  return `${prefix}${folder}${suffix}`;
+}
+
 async function availableName(directory) {
   for (let number = 1; ; number++) {
-    const name = number === 1 ? 'FILEst.txt' : `FILEst (${number}).txt`;
+    const name = outputName(directory, number);
     try {
       await directory.getFileHandle(name);
     } catch (error) {
@@ -117,43 +135,172 @@ async function writeList(handle, blob) {
 }
 
 async function saveInFolder() {
-  if (!batch || saving) return;
-  if (!window.showDirectoryPicker) {
-    showStatus('Apri FILEst in Chrome o Edge per scegliere la cartella, oppure usa Scarica TXT.', 'error');
-    return;
-  }
+  if (!batch || busy || batch.saved || !ui['create-txt'].checked || !canChooseFolder) return;
 
   const current = batch;
-  saving = true;
+  busy = true;
   render();
-  showStatus('Scegli la cartella che contiene i file selezionati.');
   try {
-    const directory = await window.showDirectoryPicker({ id: 'filest-source', mode: 'readwrite' });
-    if (!await directoryContainsFiles(directory, current.files)) {
-      showStatus('La cartella deve contenere tutti i file selezionati. Lavora con una cartella per volta.', 'error');
-      return;
+    let directory = current.directory;
+    if (directory) {
+      showStatus('Autorizza il salvataggio nella cartella di origine.');
+      if (await directory.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+        showStatus('Autorizza la scrittura oppure usa Scarica TXT.', 'error');
+        return;
+      }
+    } else {
+      showStatus('Scegli la cartella di origine degli elementi aggiunti.');
+      directory = await window.showDirectoryPicker({ id: 'filest-source', mode: 'readwrite' });
+      if (!await directoryContainsEntries(directory, current.entries)) {
+        showStatus('Scegli la cartella che contiene tutti gli elementi. Nel browser lavora con una cartella di origine per volta.', 'error');
+        return;
+      }
+      current.directory = directory;
     }
     const name = await availableName(directory);
     const output = await directory.getFileHandle(name, { create: true });
     await writeList(output, txtBlob(current.text));
-    showStatus(`Salvato ${name} nella cartella «${directory.name}».`);
+    current.saved = true;
+    showStatus(`Salvato ${name}.`);
   } catch (error) {
     if (error.name === 'AbortError') {
       showStatus('Scelta della cartella annullata.');
     } else {
-      showStatus('Il browser non ha potuto salvare nella cartella. Verifica i permessi oppure usa Scarica TXT.', 'error');
+      showStatus('Impossibile salvare nella cartella. Verifica i permessi e riprova.', 'error');
     }
   } finally {
-    saving = false;
+    busy = false;
     render();
-    ui['save-list'].focus({ preventScroll: true });
+    (current.saved ? ui['copy-list'] : ui['save-list']).focus({ preventScroll: true });
   }
 }
 
-ui['select-files'].addEventListener('click', () => ui['file-input'].click());
+const picker = ui['entry-picker'];
+let pickerPath = [];
+let pickerRows = [];
+let pickerLoad = 0;
+
+function updatePickerSelection() {
+  const count = pickerRows.filter(({ check }) => check.checked).length;
+  ui['picker-add'].disabled = count === 0;
+  ui['picker-all'].textContent = count === pickerRows.length && count > 0 ? 'Deseleziona tutti' : 'Seleziona tutti';
+  ui['picker-message'].textContent = count ? `${count} selezionati` : '';
+}
+
+async function folderEntries(directory) {
+  const entries = [];
+  for await (const handle of directory.values()) {
+    entries.push({ handle, name: handle.name, kind: handle.kind });
+  }
+  return entries.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+}
+
+async function showPickerFolder(path) {
+  const load = ++pickerLoad;
+  ui['picker-add'].disabled = ui['picker-all'].disabled = true;
+  ui['picker-items'].inert = true;
+  ui['picker-message'].textContent = 'Caricamento…';
+  try {
+    const entries = await folderEntries(path.at(-1));
+    if (load !== pickerLoad || !picker.open) return;
+    const sorted = [...entries.filter(entry => entry.kind === 'directory'), ...entries.filter(entry => entry.kind === 'file')];
+    pickerPath = path;
+    pickerRows = sorted.map(entry => {
+      const row = document.createElement('div');
+      row.className = 'picker-row';
+      const label = document.createElement('label');
+      const name = document.createElement('span');
+      name.textContent = entry.name;
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.addEventListener('change', updatePickerSelection);
+      label.append(check, name);
+      row.append(label);
+      if (entry.kind === 'directory') {
+        const open = document.createElement('button');
+        open.className = 'text-button';
+        open.type = 'button';
+        open.textContent = 'Apri';
+        open.setAttribute('aria-label', `Apri la cartella ${entry.name}`);
+        open.addEventListener('click', () => void showPickerFolder([...path, entry.handle]));
+        row.append(open);
+      }
+      return { row, check, entry };
+    });
+    ui['picker-items'].replaceChildren(...pickerRows.map(({ row }) => row));
+    ui['picker-location'].textContent = path.map(directory => directory.name).join(' / ');
+    ui['picker-up'].disabled = path.length <= 1;
+    ui['picker-all'].disabled = !entries.length;
+    if (entries.length) updatePickerSelection();
+    else ui['picker-message'].textContent = 'La cartella è vuota.';
+  } catch {
+    if (load !== pickerLoad) return;
+    ui['picker-all'].disabled = !pickerRows.length;
+    updatePickerSelection();
+    ui['picker-message'].textContent = 'Impossibile aprire questa cartella.';
+  } finally {
+    if (load === pickerLoad) ui['picker-items'].inert = false;
+  }
+}
+
+async function chooseFolder(listContents) {
+  if (busy) return;
+  busy = true;
+  render();
+  let contents;
+  let directory;
+  try {
+    directory = await window.showDirectoryPicker({ id: 'filest-source', mode: 'read' });
+    if (listContents) {
+      contents = (await folderEntries(directory)).filter(entry => entry.kind === 'file');
+    } else {
+      pickerPath = [];
+      pickerRows = [];
+      ui['picker-up'].disabled = true;
+      ui['picker-location'].textContent = directory.name;
+      ui['picker-items'].replaceChildren();
+      picker.showModal();
+      void showPickerFolder([directory]);
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') showStatus('Impossibile aprire la cartella selezionata.', 'error');
+  } finally {
+    busy = false;
+    render();
+  }
+  if (contents?.length) importEntries(contents, directory);
+  else if (contents) {
+    batch = null;
+    render();
+    showStatus('La cartella non contiene file.');
+  }
+}
+
+if (canChooseFolder) ui['list-folder'].hidden = false;
+else ui['select-label'].textContent = 'Seleziona file';
+
+ui['select-files'].addEventListener('click', () => {
+  if (canChooseFolder) void chooseFolder(false);
+  else ui['file-input'].click();
+});
+ui['list-folder'].addEventListener('click', () => void chooseFolder(true));
+ui['picker-up'].addEventListener('click', () => void showPickerFolder(pickerPath.slice(0, -1)));
+ui['picker-cancel'].addEventListener('click', () => picker.close());
+ui['picker-all'].addEventListener('click', () => {
+  const select = pickerRows.some(({ check }) => !check.checked);
+  for (const { check } of pickerRows) check.checked = select;
+  updatePickerSelection();
+});
+ui['picker-add'].addEventListener('click', () => {
+  const selected = pickerRows.filter(({ check }) => check.checked).map(({ entry }) => entry);
+  picker.close();
+  importEntries(selected, pickerPath.at(-1));
+});
+picker.addEventListener('close', () => { pickerLoad++; });
+
 ui['file-input'].addEventListener('change', () => {
-  const files = Array.from(ui['file-input'].files, file => ({ file }));
-  importFiles(files);
+  const entries = Array.from(ui['file-input'].files, file => ({ name: file.name, kind: 'file', file }));
+  importEntries(entries);
   ui['file-input'].value = '';
 });
 
@@ -167,7 +314,7 @@ function hasFiles(event) {
 window.addEventListener('dragover', event => {
   if (!hasFiles(event)) return;
   event.preventDefault();
-  event.dataTransfer.dropEffect = dropZone.contains(event.target) && !saving ? 'copy' : 'none';
+  event.dataTransfer.dropEffect = dropZone.contains(event.target) && !busy ? 'copy' : 'none';
 });
 
 window.addEventListener('drop', event => {
@@ -177,7 +324,7 @@ window.addEventListener('drop', event => {
 });
 
 dropZone.addEventListener('dragenter', event => {
-  if (!hasFiles(event) || saving) return;
+  if (!hasFiles(event) || busy) return;
   event.preventDefault();
   dragDepth++;
   dropZone.classList.add('dragging');
@@ -189,23 +336,32 @@ dropZone.addEventListener('dragleave', () => {
 });
 
 dropZone.addEventListener('drop', event => {
-  if (!hasFiles(event) || saving) return;
+  if (!hasFiles(event) || busy) return;
   event.preventDefault();
   const items = Array.from(event.dataTransfer.items ?? []).filter(item => item.kind === 'file');
-  const files = [];
+  const entries = [];
   if (items.length) {
     for (const item of items) {
-      if (item.webkitGetAsEntry?.()?.isDirectory) continue;
-      const file = item.getAsFile();
-      if (file) files.push({ file, handle: item.getAsFileSystemHandle?.().catch(() => null) });
+      const entry = item.webkitGetAsEntry?.();
+      const handle = item.getAsFileSystemHandle?.().catch(() => null);
+      if (entry?.isDirectory) entries.push({ name: entry.name, kind: 'directory', handle });
+      else {
+        const file = item.getAsFile();
+        if (file) entries.push({ name: file.name, kind: 'file', file, handle });
+      }
     }
   } else {
-    for (const file of event.dataTransfer.files) files.push({ file });
+    for (const file of event.dataTransfer.files) entries.push({ name: file.name, kind: 'file', file });
   }
-  if (files.length) importFiles(files);
-  else showStatus('Trascina o seleziona i singoli file da elencare.', 'error');
+  if (entries.length) importEntries(entries);
+  else showStatus('Trascina o seleziona i file e le cartelle da elencare.', 'error');
 });
 
+ui['create-txt'].checked = false;
+ui['create-txt'].addEventListener('change', () => {
+  render();
+  if (ui['create-txt'].checked && !canChooseFolder) showStatus('Per avere il TXT, apri FILEst in Chrome o Edge.', 'error');
+});
 ui['save-list'].addEventListener('click', saveInFolder);
 ui['copy-list'].addEventListener('click', () => { if (batch) void copyBatch(batch, true); });
 ui['clear-list'].addEventListener('click', () => {
@@ -216,11 +372,11 @@ ui['clear-list'].addEventListener('click', () => {
 });
 
 ui['download-list'].addEventListener('click', () => {
-  if (!batch) return;
+  if (!batch?.directory || !ui['create-txt'].checked) return;
   const url = URL.createObjectURL(txtBlob(batch.text));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'FILEst.txt';
+  link.download = outputName(batch.directory);
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });

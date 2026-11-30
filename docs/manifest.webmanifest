@@ -2,7 +2,7 @@
   "id": "./",
   "name": "FILEst",
   "short_name": "FILEst",
-  "description": "Crea un elenco TXT con i nomi dei tuoi file, senza estensione.",
+  "description": "Copia i nomi di file e cartelle e crea un TXT quando ti serve.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
