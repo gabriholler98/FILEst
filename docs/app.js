@@ -252,7 +252,7 @@ async function chooseFolder(listContents) {
   try {
     directory = await window.showDirectoryPicker({ id: 'filest-source', mode: 'read' });
     if (listContents) {
-      contents = (await folderEntries(directory)).filter(entry => entry.kind === 'file');
+      contents = await folderEntries(directory);
     } else {
       pickerPath = [];
       pickerRows = [];
@@ -272,7 +272,7 @@ async function chooseFolder(listContents) {
   else if (contents) {
     batch = null;
     render();
-    showStatus('La cartella non contiene file.');
+    showStatus('La cartella è vuota.');
   }
 }
 

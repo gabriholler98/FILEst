@@ -16,21 +16,22 @@ namespace FILEst
 
         public static FileListEntry FromPath(string path)
         {
-            if (System.IO.Directory.Exists(path))
+            if (System.IO.Directory.Exists(path)) return FromInfo(new DirectoryInfo(path));
+            return File.Exists(path) ? FromInfo(new FileInfo(path)) : null;
+        }
+
+        public static FileListEntry FromInfo(FileSystemInfo info)
+        {
+            var folder = info as DirectoryInfo;
+            if (folder != null)
             {
-                var folder = new DirectoryInfo(path);
                 return new FileListEntry {
                     Directory = folder.Parent == null ? folder.FullName : folder.Parent.FullName,
                     Name = FileList.FolderName(folder)
                 };
             }
 
-            if (!File.Exists(path)) return null;
-            return FromFile(new FileInfo(path));
-        }
-
-        public static FileListEntry FromFile(FileInfo file)
-        {
+            var file = (FileInfo)info;
             return new FileListEntry { Directory = file.DirectoryName, Name = FileList.WithoutExtension(file.Name) };
         }
     }
@@ -167,14 +168,14 @@ namespace FILEst
 
             var pathRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = new Padding(0, 0, 0, 10) };
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 117));
+            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
             pathRow.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
             pathRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var pathLabel = new Label { Text = "Percorso della cartella", AutoSize = true, Margin = new Padding(0), Font = new Font(Font, FontStyle.Bold) };
             pathRow.Controls.Add(pathLabel, 0, 0);
             var folderPath = new TextBox { AccessibleName = "Percorso della cartella", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 8, 0) };
             pathRow.Controls.Add(folderPath, 0, 1);
-            var listFolder = CreateButton("Elenca file", false);
+            var listFolder = CreateButton("Elenca contenuto", false);
             listFolder.Dock = DockStyle.Fill;
             listFolder.Margin = new Padding(0);
             listFolder.Click += delegate { ImportFolderContents(folderPath.Text); };
@@ -319,12 +320,12 @@ namespace FILEst
                 }
 
                 var folder = new DirectoryInfo(folderPath);
-                var imported = folder.EnumerateFiles().OrderBy(file => file.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(FileListEntry.FromFile).ToArray();
+                var imported = folder.EnumerateFileSystemInfos().OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(FileListEntry.FromInfo).ToArray();
                 if (imported.Length == 0)
                 {
                     ClearEntries();
-                    SetStatus("La cartella non contiene file.");
+                    SetStatus("La cartella è vuota.");
                     return;
                 }
                 SetEntries(imported);

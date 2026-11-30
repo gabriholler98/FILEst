@@ -6,13 +6,13 @@ FILEst mette i nomi di file e cartelle negli appunti, uno per riga. Il TXT è fa
 
 Apri `FILEst.exe`. Se hai scaricato `FILEst-Windows.zip`, estrailo prima.
 
-Trascina file e cartelle nella finestra oppure premi **Seleziona file e cartelle**. Ogni cartella selezionata compare con il suo nome completo. Per elencarne i file, incolla il percorso completo nel campo **Percorso della cartella** e premi **Elenca file** o **Invio**. Vengono elencati soltanto i file presenti direttamente a quel livello.
+Trascina file e cartelle nella finestra oppure premi **Seleziona file e cartelle**. Ogni cartella selezionata compare con il suo nome completo. Per elencarne il contenuto, incolla il percorso nel campo **Percorso della cartella** e premi **Elenca contenuto** o **Invio**. L’elenco include i file e i nomi delle sottocartelle presenti direttamente a quel livello.
 
 I nomi sono subito pronti per **Ctrl+V**. Spunta **Crea anche il file TXT** per scrivere l’elenco nella cartella di origine, ad esempio `FILEst - App.txt`. Puoi spuntarla anche dopo aver ottenuto l’elenco. Se trascini elementi da più cartelle, ciascuna riceve il suo TXT. Se il nome esiste già, il nuovo TXT viene numerato.
 
 ## Nel browser
 
-Apri FILEst in Chrome o Edge. Puoi trascinare file e cartelle o sceglierli dopo aver autorizzato l’accesso alla cartella di origine. **Elenca tutti i file di una cartella** elenca i file presenti al primo livello della cartella scelta. Per creare il TXT spunta **Crea anche il file TXT**, premi **Salva nella cartella** e autorizza la scrittura. Quando conosce la cartella, FILEst mostra anche **Scarica TXT**.
+Apri FILEst in Chrome o Edge. Puoi trascinare file e cartelle o sceglierli dopo aver autorizzato l’accesso alla cartella di origine. **Elenca il contenuto di una cartella** mostra i file e le sottocartelle presenti al primo livello della cartella scelta. Per creare il TXT spunta **Crea anche il file TXT**, premi **Salva nella cartella** e autorizza la scrittura. Quando conosce la cartella, FILEst mostra anche **Scarica TXT**.
 
 Dopo la prima visita online, l’app web memorizza i file per funzionare offline. Il browser può anche proporne l’installazione.
 
