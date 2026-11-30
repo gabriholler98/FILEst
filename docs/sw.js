@@ -1,7 +1,7 @@
 'use strict';
 
 const cachePrefix = `filest:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}3`;
+const cacheName = `${cachePrefix}4`;
 const offlineFiles = [
   './', './index.html', './styles.css', './names.js', './app.js',
   './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png',

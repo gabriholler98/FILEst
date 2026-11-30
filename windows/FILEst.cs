@@ -12,7 +12,13 @@ namespace FILEst
     internal sealed class FileListEntry
     {
         public string Directory { get; private set; }
-        public string Name { get; private set; }
+        private string name;
+        private bool isFolder;
+
+        public string DisplayName(bool includeExtension)
+        {
+            return isFolder || includeExtension ? name : FileList.WithoutExtension(name);
+        }
 
         public static FileListEntry FromPath(string path)
         {
@@ -27,12 +33,13 @@ namespace FILEst
             {
                 return new FileListEntry {
                     Directory = folder.Parent == null ? folder.FullName : folder.Parent.FullName,
-                    Name = FileList.FolderName(folder)
+                    name = FileList.FolderName(folder),
+                    isFolder = true
                 };
             }
 
             var file = (FileInfo)info;
-            return new FileListEntry { Directory = file.DirectoryName, Name = FileList.WithoutExtension(file.Name) };
+            return new FileListEntry { Directory = file.DirectoryName, name = file.Name };
         }
     }
 
@@ -71,10 +78,9 @@ namespace FILEst
             return name.Substring(0, dot);
         }
 
-        public static string CreateInFolder(string directory, IEnumerable<string> names)
+        public static string CreateInFolder(string directory, string contents)
         {
-            string contents = String.Join(Environment.NewLine, names) + Environment.NewLine;
-            byte[] bytes = new UTF8Encoding(false).GetBytes(contents);
+            byte[] bytes = new UTF8Encoding(false).GetBytes(contents + Environment.NewLine);
             string folderName = FolderName(new DirectoryInfo(directory));
             for (int number = 1; ; number++)
             {
@@ -129,8 +135,9 @@ namespace FILEst
         private readonly Button copyButton;
         private readonly Button clearButton;
         private readonly Panel dropArea;
+        private readonly CheckBox includeExtensions;
         private readonly CheckBox createTxt;
-        private readonly HashSet<string> savedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> savedLists = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private FileListEntry[] entries = new FileListEntry[0];
         private string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         private string clipboardStatus;
@@ -140,8 +147,8 @@ namespace FILEst
             Text = "FILEst";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(830, 580);
-            MinimumSize = new Size(670, 540);
+            ClientSize = new Size(830, 610);
+            MinimumSize = new Size(670, 570);
             BackColor = Background;
             ForeColor = Ink;
             Font = new Font("Segoe UI", 10);
@@ -211,10 +218,11 @@ namespace FILEst
             };
             source.Controls.Add(dropArea, 0, 1);
 
-            var output = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 4, Padding = new Padding(14), Margin = new Padding(8, 0, 0, 0) };
+            var output = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 5, Padding = new Padding(14), Margin = new Padding(8, 0, 0, 0) };
             output.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
             output.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             output.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
+            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
             output.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
             columns.Controls.Add(output, 1, 0);
 
@@ -227,11 +235,17 @@ namespace FILEst
             list = new TextBox { AccessibleName = "Elenco dei nomi di file e cartelle", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 10), ForeColor = Ink, BackColor = Color.FromArgb(248, 250, 247), BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0) };
             output.Controls.Add(list, 0, 1);
 
-            createTxt = new CheckBox { Text = "Crea anche il file TXT", AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
+            includeExtensions = new CheckBox { Text = "Includi le estensioni dei file", AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
+            includeExtensions.CheckedChanged += delegate {
+                if (entries.Length > 0) RefreshList();
+            };
+            output.Controls.Add(includeExtensions, 0, 2);
+
+            createTxt = new CheckBox { Text = "Crea anche il file TXT", AutoSize = true, Margin = new Padding(0, 3, 0, 0) };
             createTxt.CheckedChanged += delegate {
                 if (createTxt.Checked && entries.Length > 0) SaveTxt();
             };
-            output.Controls.Add(createTxt, 0, 2);
+            output.Controls.Add(createTxt, 0, 3);
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
             copyButton = CreateButton("Copia", true);
@@ -248,7 +262,7 @@ namespace FILEst
             };
             actions.Controls.Add(copyButton);
             actions.Controls.Add(clearButton);
-            output.Controls.Add(actions, 0, 3);
+            output.Controls.Add(actions, 0, 4);
 
             status = new Label { Dock = DockStyle.Fill, ForeColor = Muted, Margin = new Padding(0, 10, 0, 0), AutoEllipsis = true, Text = "I nomi verranno copiati negli appunti." };
             frame.Controls.Add(status, 0, 4);
@@ -340,13 +354,23 @@ namespace FILEst
         {
             entries = imported;
             lastFolder = entries[0].Directory;
-            savedFolders.Clear();
-            list.Text = String.Join(Environment.NewLine, entries.Select(entry => entry.Name));
+            savedLists.Clear();
             count.Text = entries.Length + (entries.Length == 1 ? " elemento" : " elementi");
             copyButton.Enabled = clearButton.Enabled = true;
+            RefreshList();
+        }
+
+        private string FormatList(IEnumerable<FileListEntry> items)
+        {
+            return String.Join(Environment.NewLine, items.Select(entry => entry.DisplayName(includeExtensions.Checked)));
+        }
+
+        private void RefreshList()
+        {
+            list.Text = FormatList(entries);
             clipboardStatus = CopyList() ? "Nomi copiati. Puoi incollarli con Ctrl+V." : "Premi Copia per copiare i nomi negli appunti.";
+            SetStatus(clipboardStatus);
             if (createTxt.Checked) SaveTxt();
-            else SetStatus(clipboardStatus);
         }
 
         private void ClearEntries()
@@ -354,7 +378,7 @@ namespace FILEst
             list.Clear();
             count.Text = "0 elementi";
             entries = new FileListEntry[0];
-            savedFolders.Clear();
+            savedLists.Clear();
             copyButton.Enabled = clearButton.Enabled = false;
         }
 
@@ -363,11 +387,13 @@ namespace FILEst
             var results = new List<string>();
             foreach (var group in entries.GroupBy(entry => entry.Directory, StringComparer.OrdinalIgnoreCase))
             {
-                if (savedFolders.Contains(group.Key)) continue;
+                string contents = FormatList(group);
+                string savedContents;
+                if (savedLists.TryGetValue(group.Key, out savedContents) && savedContents == contents) continue;
                 try
                 {
-                    string path = FileList.CreateInFolder(group.Key, group.Select(entry => entry.Name));
-                    savedFolders.Add(group.Key);
+                    string path = FileList.CreateInFolder(group.Key, contents);
+                    savedLists[group.Key] = contents;
                     results.Add("Salvato " + Path.GetFileName(path) + ".");
                 }
                 catch (IOException error)

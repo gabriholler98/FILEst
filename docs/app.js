@@ -2,7 +2,7 @@
 
 const ui = Object.fromEntries([
   'drop-zone', 'select-files', 'select-label', 'file-input', 'file-count', 'empty-list', 'file-list',
-  'create-txt', 'save-list', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app',
+  'include-extensions', 'create-txt', 'save-list', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app',
   'list-folder', 'entry-picker', 'picker-location', 'picker-up', 'picker-all', 'picker-items',
   'picker-message', 'picker-add', 'picker-cancel'
 ].map(id => [id, document.getElementById(id)]));
@@ -26,7 +26,7 @@ function render() {
   for (const id of ['copy-list', 'clear-list']) {
     ui[id].disabled = count === 0 || busy;
   }
-  for (const id of ['select-files', 'list-folder', 'create-txt']) ui[id].disabled = busy;
+  for (const id of ['select-files', 'list-folder', 'include-extensions', 'create-txt']) ui[id].disabled = busy;
   const withTxt = ui['create-txt'].checked;
   ui['save-list'].hidden = !withTxt || !canChooseFolder;
   ui['save-list'].disabled = busy || !batch || batch.saved;
@@ -68,13 +68,18 @@ async function copyBatch(current, manual = false) {
   }
 }
 
+function formatList(entries) {
+  const withExtensions = ui['include-extensions'].checked;
+  return entries.map(({ name, kind }) => kind === 'directory' || withExtensions ? name : filestNames.withoutExtension(name)).join('\n');
+}
+
 function importEntries(entries, directory = null) {
   if (!entries.length) return;
   batch = {
     entries,
     directory,
     saved: false,
-    text: entries.map(({ name, kind }) => kind === 'directory' ? name : filestNames.withoutExtension(name)).join('\n')
+    text: formatList(entries)
   };
   render();
   showStatus('Elenco pronto.');
@@ -357,6 +362,15 @@ dropZone.addEventListener('drop', event => {
   else showStatus('Trascina o seleziona i file e le cartelle da elencare.', 'error');
 });
 
+ui['include-extensions'].checked = false;
+ui['include-extensions'].addEventListener('change', () => {
+  if (!batch) return;
+  const text = formatList(batch.entries);
+  if (text === batch.text) return;
+  batch = { ...batch, text, saved: false };
+  render();
+  void copyBatch(batch);
+});
 ui['create-txt'].checked = false;
 ui['create-txt'].addEventListener('change', () => {
   render();

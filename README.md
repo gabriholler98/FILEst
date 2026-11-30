@@ -18,6 +18,8 @@ Dopo la prima visita online, l’app web memorizza i file per funzionare offline
 
 ## Come vengono trattate le estensioni
 
+Spunta **Includi le estensioni dei file** per riportare i nomi completi dei file nell’elenco, negli appunti e nel TXT. La spunta parte vuota. I nomi delle cartelle restano identici con entrambe le impostazioni.
+
 Il separatore è l’ultimo punto prima di un’estensione ordinaria. I punti precedenti restano nel nome. Alcune estensioni composte, come `.tar.gz`, vengono rimosse insieme. I nomi senza suffisso, i file nascosti come `.gitignore` e i suffissi solo numerici come `.02` sono conservati.
 
 `PRJ.110_Relazione tecnica e di calcolo.pdf` → `PRJ.110_Relazione tecnica e di calcolo`
