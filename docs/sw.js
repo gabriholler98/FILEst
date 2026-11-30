@@ -1,10 +1,11 @@
 'use strict';
 
 const cachePrefix = `filest:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}5`;
+const cacheName = `${cachePrefix}6`;
 const offlineFiles = [
   './', './index.html', './styles.css', './names.js', './app.js',
-  './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png', './assets/nunito-latin.woff2',
+  './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png',
+  './assets/hind-regular.woff2', './assets/hind-bold.woff2',
   './FILEst-Windows.zip'
 ].map(path => new URL(path, self.registration.scope).href);
 

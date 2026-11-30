@@ -65,7 +65,10 @@ if (-not (Test-Path -LiteralPath $compiler)) {
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
 }
 $sources = (Get-ChildItem -LiteralPath $native -Filter '*.cs' -File).FullName
-& $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$executable" "/win32icon:$icon" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll @sources
+$regular = Join-Path $native 'fonts/hind-regular.ttf'
+$bold = Join-Path $native 'fonts/hind-bold.ttf'
+$fontLicense = Join-Path $assets 'hind-OFL.txt'
+& $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$executable" "/win32icon:$icon" "/resource:$regular,FILEst.Hind.Regular.ttf" "/resource:$bold,FILEst.Hind.Bold.ttf" "/resource:$fontLicense,FILEst.Hind.OFL.txt" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll @sources
 if ($LASTEXITCODE -ne 0) { throw 'La compilazione di FILEst per Windows è fallita.' }
 
 Compress-Archive -LiteralPath $executable -DestinationPath $archive -Force

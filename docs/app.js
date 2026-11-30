@@ -2,7 +2,7 @@
 
 const ui = Object.fromEntries([
   'drop-zone', 'select-files', 'select-label', 'file-input', 'file-count', 'file-list',
-  'include-extensions', 'create-txt', 'save-list', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app',
+  'include-extensions', 'create-txt', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app',
   'list-folder', 'entry-picker', 'picker-location', 'picker-up', 'picker-all', 'picker-items',
   'picker-message', 'picker-add', 'picker-cancel'
 ].map(id => [id, document.getElementById(id)]));
@@ -25,11 +25,8 @@ function render() {
     ui[id].disabled = count === 0 || busy;
   }
   for (const id of ['select-files', 'list-folder', 'include-extensions']) ui[id].disabled = busy;
-  ui['create-txt'].disabled = busy || !batch;
-  const withTxt = ui['create-txt'].checked;
-  ui['save-list'].hidden = !withTxt || !canChooseFolder || !!batch?.saved;
-  ui['save-list'].disabled = busy || !batch || batch.saved;
-  ui['download-list'].hidden = !withTxt || !batch?.directory || batch.saved;
+  ui['create-txt'].disabled = busy || !batch || batch.saved;
+  ui['download-list'].hidden = !batch?.downloadAvailable || !batch.directory || batch.saved;
   ui['download-list'].disabled = busy;
 }
 
@@ -74,7 +71,6 @@ function formatList(entries) {
 
 function importEntries(entries, directory = null) {
   if (!entries.length) return;
-  ui['create-txt'].checked = false;
   batch = {
     entries,
     directory,
@@ -140,7 +136,11 @@ async function writeList(handle, blob) {
 }
 
 async function saveInFolder() {
-  if (!batch || busy || batch.saved || !ui['create-txt'].checked || !canChooseFolder) return;
+  if (!batch || busy || batch.saved) return;
+  if (!canChooseFolder) {
+    showStatus('Per creare il TXT nella cartella, apri FILEst in Chrome o Edge.', 'error');
+    return;
+  }
 
   const current = batch;
   busy = true;
@@ -174,9 +174,10 @@ async function saveInFolder() {
       showStatus('Impossibile salvare nella cartella. Verifica i permessi e riprova.', 'error');
     }
   } finally {
+    current.downloadAvailable = !current.saved && !!current.directory;
     busy = false;
     render();
-    (current.saved ? ui['copy-list'] : ui['save-list']).focus({ preventScroll: true });
+    (current.saved ? ui['copy-list'] : ui['create-txt']).focus({ preventScroll: true });
   }
 }
 
@@ -276,7 +277,6 @@ async function chooseFolder(listContents) {
   if (contents?.length) importEntries(contents, directory);
   else if (contents) {
     batch = null;
-    ui['create-txt'].checked = false;
     render();
     showStatus('La cartella è vuota.');
   }
@@ -368,29 +368,21 @@ ui['include-extensions'].addEventListener('change', () => {
   if (!batch) return;
   const text = formatList(batch.entries);
   if (text === batch.text) return;
-  batch = { ...batch, text, saved: false };
+  batch = { ...batch, text, saved: false, downloadAvailable: false };
   render();
   void copyBatch(batch);
 });
-ui['create-txt'].checked = false;
-ui['create-txt'].addEventListener('change', () => {
-  render();
-  if (!ui['create-txt'].checked) return;
-  if (canChooseFolder) void saveInFolder();
-  else showStatus('Per avere il TXT, apri FILEst in Chrome o Edge.', 'error');
-});
-ui['save-list'].addEventListener('click', saveInFolder);
+ui['create-txt'].addEventListener('click', saveInFolder);
 ui['copy-list'].addEventListener('click', () => { if (batch) void copyBatch(batch, true); });
 ui['clear-list'].addEventListener('click', () => {
   batch = null;
-  ui['create-txt'].checked = false;
   render();
   showStatus('');
   ui['select-files'].focus();
 });
 
 ui['download-list'].addEventListener('click', () => {
-  if (!batch?.directory || !ui['create-txt'].checked) return;
+  if (!batch?.directory || !batch.downloadAvailable) return;
   const url = URL.createObjectURL(txtBlob(batch.text));
   const link = document.createElement('a');
   link.href = url;

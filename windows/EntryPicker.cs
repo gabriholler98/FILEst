@@ -1,162 +1,145 @@
 using System;
 using System.Drawing;
-using System.IO;
-using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace FILEst
 {
     internal sealed class EntryPicker : Form
     {
-        private const string SelectionHint = "Usa Ctrl o Maiusc per selezionare più elementi. Fai doppio clic su una cartella per aprirla.";
-
+        private readonly string initialFolder;
         private readonly TextBox address;
-        private readonly ListView items;
-        private readonly Button up;
+        private readonly Panel view;
         private readonly Button add;
-        private readonly Label hint;
-        private DirectoryInfo currentFolder;
+        private readonly Label status;
+        private ExplorerSelection explorer;
 
         public string[] SelectedPaths { get; private set; }
 
         public EntryPicker(string initialFolder, Icon icon, Font font)
         {
+            this.initialFolder = initialFolder;
             Text = "Seleziona file e cartelle";
             Icon = icon;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(710, 456);
-            MinimumSize = new Size(585, 385);
+            ClientSize = new Size(770, 490);
+            MinimumSize = new Size(590, 390);
             Font = font;
             AutoScaleMode = AutoScaleMode.Font;
             ShowInTaskbar = false;
 
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 1, RowCount = 4 };
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10), ColumnCount = 1, RowCount = 3 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 37));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             Controls.Add(layout);
 
-            var navigation = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = new Padding(0) };
-            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
-            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 135));
+            var navigation = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = new Padding(0) };
+            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 39));
+            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 39));
+            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 39));
             navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 53));
+            navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
             layout.Controls.Add(navigation, 0, 0);
 
-            up = new Button { Text = "Su", Dock = DockStyle.Fill, AccessibleName = "Cartella superiore", Enabled = false };
-            up.Click += delegate { if (currentFolder != null && currentFolder.Parent != null) LoadFolder(currentFolder.Parent.FullName); };
-            navigation.Controls.Add(up, 0, 0);
-
-            var locations = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Posizioni" };
-            locations.Items.Add("Posizioni…");
-            locations.Items.Add(new PickerLocation("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)));
-            locations.Items.Add(new PickerLocation("Documenti", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
-            foreach (string drive in Environment.GetLogicalDrives()) locations.Items.Add(new PickerLocation(drive, drive));
-            locations.SelectedIndex = 0;
-            locations.SelectionChangeCommitted += delegate {
-                var destination = locations.SelectedItem as PickerLocation;
-                if (destination != null) LoadFolder(destination.Path);
-                locations.SelectedIndex = 0;
-            };
-            navigation.Controls.Add(locations, 1, 0);
-
-            address = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Percorso della cartella" };
-            navigation.Controls.Add(address, 2, 0);
+            var back = new Button { Text = "←", Dock = DockStyle.Fill, AccessibleName = "Indietro" };
+            var forward = new Button { Text = "→", Dock = DockStyle.Fill, AccessibleName = "Avanti" };
+            var up = new Button { Text = "↑", Dock = DockStyle.Fill, AccessibleName = "Cartella superiore" };
+            back.Click += delegate { if (explorer != null) explorer.Navigate(ExplorerSelection.Back); };
+            forward.Click += delegate { if (explorer != null) explorer.Navigate(ExplorerSelection.Forward); };
+            up.Click += delegate { if (explorer != null) explorer.Navigate(ExplorerSelection.Up); };
+            navigation.Controls.Add(back, 0, 0);
+            navigation.Controls.Add(forward, 1, 0);
+            navigation.Controls.Add(up, 2, 0);
+            address = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(4, 6, 4, 3), AccessibleName = "Percorso della cartella" };
             var go = new Button { Text = "Vai", Dock = DockStyle.Fill };
-            go.Click += delegate { LoadFolder(address.Text); };
-            navigation.Controls.Add(go, 3, 0);
+            go.Click += delegate { NavigateToAddress(); };
+            navigation.Controls.Add(address, 3, 0);
+            navigation.Controls.Add(go, 4, 0);
 
-            hint = new Label { Text = SelectionHint, Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-            layout.Controls.Add(hint, 0, 1);
+            view = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), BackColor = Color.White, AccessibleName = "Esplora file" };
+            view.Resize += delegate { if (explorer != null) explorer.Resize(view.ClientRectangle); };
+            layout.Controls.Add(view, 0, 1);
 
-            items = new ListView { Dock = DockStyle.Fill, View = View.Details, MultiSelect = true, FullRowSelect = true, HideSelection = false, AccessibleName = "File e cartelle" };
-            items.Columns.Add("Nome", 465);
-            items.Columns.Add("Tipo", 123);
-            items.SelectedIndexChanged += delegate { add.Enabled = items.SelectedItems.Count > 0; };
-            items.ItemActivate += delegate {
-                if (items.SelectedItems.Count != 1) return;
-                var folder = items.SelectedItems[0].Tag as DirectoryInfo;
-                if (folder != null) LoadFolder(folder.FullName);
-                else ConfirmSelection();
-            };
-            layout.Controls.Add(items, 0, 2);
-
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Padding = new Padding(0, 7, 0, 0) };
-            add = new Button { Text = "Aggiungi all’elenco", AutoSize = true, Enabled = false, Height = 32 };
-            add.Click += delegate { ConfirmSelection(); };
-            var cancel = new Button { Text = "Annulla", AutoSize = true, Height = 32, DialogResult = DialogResult.Cancel };
-            actions.Controls.Add(add);
-            actions.Controls.Add(cancel);
-            layout.Controls.Add(actions, 0, 3);
+            var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 8, 0, 0) };
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+            add = new Button { Text = "Aggiungi all’elenco", AutoSize = true, Dock = DockStyle.Fill, Enabled = false };
+            add.Click += delegate { ConfirmSelection(explorer.GetSelectedPaths()); };
+            var cancel = new Button { Text = "Annulla", AutoSize = true, Dock = DockStyle.Fill, DialogResult = DialogResult.Cancel };
+            footer.Controls.Add(status, 0, 0);
+            footer.Controls.Add(add, 1, 0);
+            footer.Controls.Add(cancel, 2, 0);
+            layout.Controls.Add(footer, 0, 2);
             CancelButton = cancel;
-            ActiveControl = items;
-            LoadFolder(initialFolder);
+        }
+
+        protected override void OnShown(EventArgs eventArgs)
+        {
+            base.OnShown(eventArgs);
+            try
+            {
+                explorer = new ExplorerSelection(view.Handle, view.ClientRectangle);
+                explorer.LocationChanged += location => { address.Text = location; status.Text = String.Empty; add.Enabled = false; };
+                explorer.SelectionChanged += () => { if (explorer != null) add.Enabled = explorer.HasSelection; };
+                explorer.FilesActivated += paths => BeginInvoke((Action)(() => ConfirmSelection(paths)));
+                explorer.NavigationFailed += () => status.Text = "Impossibile aprire la cartella.";
+                if (!explorer.Navigate(initialFolder) && !explorer.Navigate(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)))
+                    status.Text = "Impossibile aprire la cartella.";
+            }
+            catch (COMException)
+            {
+                status.Text = "Impossibile aprire Esplora file.";
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) ReleaseExplorer();
+            base.Dispose(disposing);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs eventArgs)
+        {
+            base.OnFormClosing(eventArgs);
+            if (!eventArgs.Cancel) ReleaseExplorer();
+        }
+
+        private void ReleaseExplorer()
+        {
+            if (explorer == null) return;
+            var browser = explorer;
+            explorer = null;
+            browser.Dispose();
         }
 
         protected override bool ProcessDialogKey(Keys keyData)
         {
             if (keyData == Keys.Enter && address.Focused)
             {
-                LoadFolder(address.Text);
+                NavigateToAddress();
                 return true;
             }
             return base.ProcessDialogKey(keyData);
         }
 
-        private void ConfirmSelection()
+        private void NavigateToAddress()
         {
-            if (items.SelectedItems.Count == 0) return;
-            SelectedPaths = items.SelectedItems.Cast<ListViewItem>().Select(item => ((FileSystemInfo)item.Tag).FullName).ToArray();
+            if (explorer != null && !explorer.Navigate(address.Text.Trim().Trim('"'))) status.Text = "Impossibile aprire la cartella.";
+        }
+
+        private void ConfirmSelection(string[] paths)
+        {
+            if (paths.Length == 0)
+            {
+                status.Text = "Seleziona almeno un file o una cartella.";
+                return;
+            }
+            SelectedPaths = paths;
             DialogResult = DialogResult.OK;
-        }
-
-        private void LoadFolder(string path)
-        {
-            try
-            {
-                var folder = new DirectoryInfo(path.Trim().Trim('"'));
-                var rows = folder.EnumerateFileSystemInfos().OrderBy(item => item is DirectoryInfo ? 0 : 1)
-                    .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(item => new ListViewItem(new[] { item.Name, item is DirectoryInfo ? "Cartella" : "File" }) { Tag = item }).ToArray();
-                items.BeginUpdate();
-                try
-                {
-                    items.Items.Clear();
-                    items.Items.AddRange(rows);
-                }
-                finally { items.EndUpdate(); }
-
-                currentFolder = folder;
-                address.Text = folder.FullName;
-                up.Enabled = folder.Parent != null;
-                add.Enabled = false;
-                hint.Text = SelectionHint;
-            }
-            catch (IOException error) { ShowFolderError(error); }
-            catch (UnauthorizedAccessException error) { ShowFolderError(error); }
-            catch (ArgumentException error) { ShowFolderError(error); }
-            catch (NotSupportedException error) { ShowFolderError(error); }
-        }
-
-        private void ShowFolderError(Exception error)
-        {
-            hint.Text = "Impossibile aprire la cartella. " + error.Message;
-        }
-
-        private sealed class PickerLocation
-        {
-            private readonly string label;
-            public string Path { get; private set; }
-
-            public PickerLocation(string label, string path)
-            {
-                this.label = label;
-                Path = path;
-            }
-
-            public override string ToString() { return label; }
         }
     }
 }

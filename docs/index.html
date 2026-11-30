@@ -30,11 +30,12 @@
   <main class="shell">
     <div class="workspace">
       <section id="drop-zone" class="drop-zone" aria-label="Aggiungi file e cartelle">
-        <div class="drop-title"><span class="drop-icon"><svg class="icon" aria-hidden="true"><use href="#icon-file"/></svg></span> <span>Trascina file e cartelle</span></div>
-        <div class="source-actions">
-          <button id="select-files" class="button primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg> <span id="select-label">Seleziona file e cartelle</span></button>
-          <button id="list-folder" class="button secondary" type="button" hidden>Elenca cartella</button>
-        </div>
+        <button id="select-files" class="drop-target" type="button">
+          <span class="drop-icon"><svg class="icon" aria-hidden="true"><use href="#icon-file"/></svg></span>
+          <span class="drop-title">Trascina file e cartelle</span>
+          <span id="select-label" class="drop-caption">Seleziona file e cartelle…</span>
+        </button>
+        <button id="list-folder" class="text-button" type="button" hidden>Elenca cartella</button>
         <input id="file-input" type="file" multiple hidden>
       </section>
       <section class="panel result-panel" aria-labelledby="result-title">
@@ -44,11 +45,10 @@
         </div>
         <div class="options">
           <label class="txt-option"><input id="include-extensions" type="checkbox" autocomplete="off"> Includi le estensioni dei file</label>
-          <label class="txt-option"><input id="create-txt" type="checkbox" autocomplete="off" disabled> Crea file TXT</label>
         </div>
         <div class="result-actions">
+          <button id="create-txt" class="button primary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-file"/></svg> Crea file TXT</button>
           <button id="copy-list" class="button secondary" type="button" disabled><svg class="icon"><use href="#icon-copy"/></svg> Copia</button>
-          <button id="save-list" class="button primary" type="button" disabled hidden><svg class="icon"><use href="#icon-folder"/></svg> Salva nella cartella</button>
           <button id="download-list" class="text-button" type="button" disabled hidden><svg class="icon"><use href="#icon-download"/></svg> Scarica TXT</button>
           <button id="clear-list" class="button secondary clear" type="button" disabled>Svuota</button>
         </div>
