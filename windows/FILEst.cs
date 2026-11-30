@@ -123,11 +123,12 @@ namespace FILEst
 
     internal sealed class FileListWindow : Form
     {
-        private static readonly Color Background = Color.FromArgb(245, 246, 241);
-        private static readonly Color Green = Color.FromArgb(22, 89, 64);
-        private static readonly Color Ink = Color.FromArgb(21, 39, 32);
-        private static readonly Color Muted = Color.FromArgb(77, 99, 87);
-        private static readonly Color SoftGreen = Color.FromArgb(232, 242, 230);
+        private static readonly Color Background = Color.FromArgb(243, 247, 244);
+        private static readonly Color Green = Color.FromArgb(24, 89, 65);
+        private static readonly Color Ink = Color.FromArgb(24, 43, 35);
+        private static readonly Color Muted = Color.FromArgb(80, 103, 91);
+        private static readonly Color SoftGreen = Color.FromArgb(234, 244, 237);
+        private static readonly Color Line = Color.FromArgb(207, 222, 214);
 
         private readonly TextBox list;
         private readonly Label count;
@@ -147,84 +148,61 @@ namespace FILEst
             Text = "FILEst";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(830, 610);
-            MinimumSize = new Size(670, 570);
+            ClientSize = new Size(750, 515);
+            MinimumSize = new Size(540, 460);
             BackColor = Background;
             ForeColor = Ink;
-            Font = new Font("Segoe UI", 10);
+            Font = new Font("Trebuchet MS", 10);
             AutoScaleMode = AutoScaleMode.Font;
 
-            var frame = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(25, 15, 25, 15), ColumnCount = 1, RowCount = 5 };
+            var frame = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 16, 24, 10), ColumnCount = 1, RowCount = 4 };
             frame.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
-            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 124));
             frame.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
+            frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
             Controls.Add(frame);
 
             var brand = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0) };
-            brand.Controls.Add(new PictureBox { Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(34, 34), Margin = new Padding(0, 5, 8, 0) });
-            brand.Controls.Add(new Label { Text = "FILEst", AutoSize = true, ForeColor = Green, Font = new Font("Segoe UI", 16, FontStyle.Bold), Margin = new Padding(0, 8, 0, 0) });
+            brand.Controls.Add(new PictureBox { Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(34, 34), Margin = new Padding(0, 1, 9, 0) });
+            brand.Controls.Add(new Label { Text = "FILEst", AutoSize = true, ForeColor = Ink, Font = new Font(Font.FontFamily, 18, FontStyle.Bold), Margin = new Padding(0, 3, 0, 0) });
             frame.Controls.Add(brand, 0, 0);
 
-            var intro = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            intro.Controls.Add(new Label { Text = "Dai file all’elenco.", Font = new Font("Georgia", 29), ForeColor = Green, AutoSize = true, Location = new Point(-3, 0) });
-            intro.Controls.Add(new Label { Text = "Seleziona o trascina file e cartelle per copiare i nomi.", ForeColor = Muted, AutoSize = true, Location = new Point(0, 57) });
-            frame.Controls.Add(intro, 0, 1);
-
-            var pathRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = new Padding(0, 0, 0, 10) };
-            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
-            pathRow.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
-            pathRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            var pathLabel = new Label { Text = "Percorso della cartella", AutoSize = true, Margin = new Padding(0), Font = new Font(Font, FontStyle.Bold) };
-            pathRow.Controls.Add(pathLabel, 0, 0);
-            var folderPath = new TextBox { AccessibleName = "Percorso della cartella", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 8, 0) };
-            pathRow.Controls.Add(folderPath, 0, 1);
-            var listFolder = CreateButton("Elenca contenuto", false);
-            listFolder.Dock = DockStyle.Fill;
-            listFolder.Margin = new Padding(0);
-            listFolder.Click += delegate { ImportFolderContents(folderPath.Text); };
-            folderPath.KeyDown += delegate(object sender, KeyEventArgs key) {
-                if (key.KeyCode != Keys.Enter) return;
-                key.SuppressKeyPress = true;
-                ImportFolderContents(folderPath.Text);
-            };
-            pathRow.Controls.Add(listFolder, 1, 1);
-            frame.Controls.Add(pathRow, 0, 2);
-
-            var columns = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
-            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-            frame.Controls.Add(columns, 0, 3);
-
-            var source = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 2, Padding = new Padding(14), Margin = new Padding(0, 0, 8, 0) };
-            source.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            var source = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 0, 12) };
+            source.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            source.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+            source.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             source.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            source.Controls.Add(new Label { Text = "Aggiungi file e cartelle", Dock = DockStyle.Fill, Font = new Font(Font, FontStyle.Bold) }, 0, 0);
-            columns.Controls.Add(source, 0, 0);
+            var pathLabel = new Label { Text = "Incolla il percorso della cartella", AutoSize = true, Margin = new Padding(0), ForeColor = Muted };
+            source.Controls.Add(pathLabel, 0, 0);
+            var pathSurface = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 5, 10, 0), BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 9) };
+            var folderPath = new FolderPathBox { AccessibleName = "Percorso della cartella", Name = "FolderPath", Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = Color.White, ForeColor = Ink };
+            folderPath.PathSubmitted += delegate { ImportFolderContents(folderPath.Text); };
+            pathSurface.Controls.Add(folderPath);
+            source.Controls.Add(pathSurface, 0, 1);
+            frame.Controls.Add(source, 0, 1);
 
-            dropArea = new Panel { Dock = DockStyle.Fill, BackColor = SoftGreen };
-            var dropLabel = new Label { Text = "Trascina file e cartelle", AutoSize = true, ForeColor = Green, Font = new Font("Segoe UI", 12, FontStyle.Bold) };
+            var dropRow = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = SoftGreen, ColumnCount = 2, RowCount = 1, Padding = new Padding(12, 5, 5, 5), Margin = new Padding(0) };
+            dropRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            dropRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            dropRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            dropArea = dropRow;
+            var dropLabel = new Label { Text = "Trascina file e cartelle", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Green, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 0, 8, 0) };
             var picker = CreateButton("Seleziona file e cartelle", true);
+            picker.Margin = new Padding(0);
+            picker.Dock = DockStyle.Fill;
             picker.Click += SelectFiles;
-            dropArea.Controls.Add(dropLabel);
-            dropArea.Controls.Add(picker);
-            dropArea.Resize += delegate {
-                int top = (dropArea.ClientSize.Height - dropLabel.Height - picker.Height - 13) / 2;
-                dropLabel.Location = new Point((dropArea.ClientSize.Width - dropLabel.Width) / 2, top);
-                picker.Location = new Point((dropArea.ClientSize.Width - picker.Width) / 2, top + dropLabel.Height + 13);
-            };
-            source.Controls.Add(dropArea, 0, 1);
+            dropRow.Controls.Add(dropLabel, 0, 0);
+            dropRow.Controls.Add(picker, 1, 0);
+            source.Controls.Add(dropRow, 0, 2);
 
-            var output = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 5, Padding = new Padding(14), Margin = new Padding(8, 0, 0, 0) };
-            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            var output = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 1, RowCount = 4, Padding = new Padding(14, 12, 14, 12), Margin = new Padding(0) };
+            output.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
             output.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
-            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
-            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-            columns.Controls.Add(output, 1, 0);
+            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 37));
+            output.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
+            frame.Controls.Add(output, 0, 2);
 
             var listHeading = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
             count = new Label { Text = "0 elementi", Dock = DockStyle.Right, TextAlign = ContentAlignment.TopRight, ForeColor = Muted, Width = 100 };
@@ -232,54 +210,63 @@ namespace FILEst
             listHeading.Controls.Add(new Label { Text = "Elenco nomi", Dock = DockStyle.Left, Font = new Font(Font, FontStyle.Bold), Width = 160 });
             output.Controls.Add(listHeading, 0, 0);
 
-            list = new TextBox { AccessibleName = "Elenco dei nomi di file e cartelle", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 10), ForeColor = Ink, BackColor = Color.FromArgb(248, 250, 247), BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0) };
-            output.Controls.Add(list, 0, 1);
+            var listSurface = new Panel { Dock = DockStyle.Fill, BackColor = Background, Padding = new Padding(10, 8, 6, 7), Margin = new Padding(0) };
+            list = new TextBox { AccessibleName = "Elenco dei nomi di file e cartelle", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, ForeColor = Ink, BackColor = Background, BorderStyle = BorderStyle.None, Margin = new Padding(0) };
+            listSurface.Controls.Add(list);
+            output.Controls.Add(listSurface, 0, 1);
 
-            includeExtensions = new CheckBox { Text = "Includi le estensioni dei file", AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
+            var options = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0), Padding = new Padding(0, 9, 0, 0) };
+            includeExtensions = new CheckBox { Text = "Includi le estensioni dei file", AutoSize = true, Margin = new Padding(0, 0, 19, 0) };
             includeExtensions.CheckedChanged += delegate {
                 if (entries.Length > 0) RefreshList();
             };
-            output.Controls.Add(includeExtensions, 0, 2);
+            options.Controls.Add(includeExtensions);
 
-            createTxt = new CheckBox { Text = "Crea anche il file TXT", AutoSize = true, Margin = new Padding(0, 3, 0, 0) };
+            createTxt = new CheckBox { Text = "Crea file TXT", AutoSize = true, Enabled = false, Margin = new Padding(0) };
             createTxt.CheckedChanged += delegate {
                 if (createTxt.Checked && entries.Length > 0) SaveTxt();
             };
-            output.Controls.Add(createTxt, 0, 3);
+            options.Controls.Add(createTxt);
+            output.Controls.Add(options, 0, 2);
 
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0) };
             copyButton = CreateButton("Copia", true);
             clearButton = CreateButton("Svuota", false);
             copyButton.Enabled = clearButton.Enabled = false;
             copyButton.Click += delegate {
-                if (CopyList()) SetStatus("Nomi copiati negli appunti. Puoi incollarli con Ctrl+V.");
+                if (CopyList()) SetStatus("Copiato negli appunti");
                 else SetStatus("Gli appunti sono occupati. Riprova oppure seleziona l’elenco e premi Ctrl+C.");
             };
             clearButton.Click += delegate {
                 ClearEntries();
-                SetStatus("Elenco svuotato.");
+                SetStatus(String.Empty);
                 picker.Focus();
             };
             actions.Controls.Add(copyButton);
             actions.Controls.Add(clearButton);
-            output.Controls.Add(actions, 0, 4);
+            output.Controls.Add(actions, 0, 3);
 
-            status = new Label { Dock = DockStyle.Fill, ForeColor = Muted, Margin = new Padding(0, 10, 0, 0), AutoEllipsis = true, Text = "I nomi verranno copiati negli appunti." };
-            frame.Controls.Add(status, 0, 4);
+            status = new Label { Dock = DockStyle.Fill, ForeColor = Muted, Margin = new Padding(0, 8, 0, 0), AutoEllipsis = true };
+            frame.Controls.Add(status, 0, 3);
             RegisterDrop(this);
             ActiveControl = picker;
         }
 
         private static Button CreateButton(string text, bool primary)
         {
-            var button = new Button { Text = text, AutoSize = true, Height = 34, MinimumSize = new Size(83, 34), Padding = new Padding(9, 0, 9, 0), Margin = new Padding(0, 0, 8, 0), FlatStyle = FlatStyle.Flat, ForeColor = primary ? Color.White : Green, BackColor = primary ? Green : Color.White, Cursor = Cursors.Hand, UseVisualStyleBackColor = false };
-            button.FlatAppearance.BorderColor = Green;
+            var button = new Button { Text = text, AutoSize = true, MinimumSize = new Size(82, 35), Padding = new Padding(10, 0, 10, 0), Margin = new Padding(0, 0, 8, 0), FlatStyle = FlatStyle.Flat, ForeColor = primary ? Color.White : Green, BackColor = primary ? Green : Color.White, Cursor = Cursors.Hand, UseVisualStyleBackColor = false };
+            button.FlatAppearance.BorderColor = primary ? Green : Line;
+            button.EnabledChanged += delegate {
+                button.ForeColor = button.Enabled && primary ? Color.White : Green;
+                button.BackColor = !button.Enabled ? Background : primary ? Green : Color.White;
+                button.FlatAppearance.BorderColor = button.Enabled && primary ? Green : Line;
+            };
             return button;
         }
 
         private void SelectFiles(object sender, EventArgs eventArgs)
         {
-            using (var picker = new EntryPicker(lastFolder, Icon))
+            using (var picker = new EntryPicker(lastFolder, Icon, Font))
             {
                 if (picker.ShowDialog(this) == DialogResult.OK) ImportFiles(picker.SelectedPaths);
             }
@@ -352,6 +339,8 @@ namespace FILEst
 
         private void SetEntries(FileListEntry[] imported)
         {
+            createTxt.Checked = false;
+            createTxt.Enabled = true;
             entries = imported;
             lastFolder = entries[0].Directory;
             savedLists.Clear();
@@ -368,7 +357,7 @@ namespace FILEst
         private void RefreshList()
         {
             list.Text = FormatList(entries);
-            clipboardStatus = CopyList() ? "Nomi copiati. Puoi incollarli con Ctrl+V." : "Premi Copia per copiare i nomi negli appunti.";
+            clipboardStatus = CopyList() ? "Copiato negli appunti" : "Premi Copia per copiare i nomi negli appunti.";
             SetStatus(clipboardStatus);
             if (createTxt.Checked) SaveTxt();
         }
@@ -380,6 +369,7 @@ namespace FILEst
             entries = new FileListEntry[0];
             savedLists.Clear();
             copyButton.Enabled = clearButton.Enabled = false;
+            createTxt.Checked = createTxt.Enabled = false;
         }
 
         private void SaveTxt()

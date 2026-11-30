@@ -1,7 +1,7 @@
 'use strict';
 
 const ui = Object.fromEntries([
-  'drop-zone', 'select-files', 'select-label', 'file-input', 'file-count', 'empty-list', 'file-list',
+  'drop-zone', 'select-files', 'select-label', 'file-input', 'file-count', 'file-list',
   'include-extensions', 'create-txt', 'save-list', 'copy-list', 'download-list', 'clear-list', 'status', 'install-app',
   'list-folder', 'entry-picker', 'picker-location', 'picker-up', 'picker-all', 'picker-items',
   'picker-message', 'picker-add', 'picker-cancel'
@@ -20,17 +20,16 @@ function showStatus(message, kind = '') {
 function render() {
   const count = batch?.entries.length ?? 0;
   ui['file-count'].textContent = `${count} ${count === 1 ? 'elemento' : 'elementi'}`;
-  ui['empty-list'].hidden = count > 0;
-  ui['file-list'].hidden = count === 0;
   ui['file-list'].value = batch?.text ?? '';
   for (const id of ['copy-list', 'clear-list']) {
     ui[id].disabled = count === 0 || busy;
   }
-  for (const id of ['select-files', 'list-folder', 'include-extensions', 'create-txt']) ui[id].disabled = busy;
+  for (const id of ['select-files', 'list-folder', 'include-extensions']) ui[id].disabled = busy;
+  ui['create-txt'].disabled = busy || !batch;
   const withTxt = ui['create-txt'].checked;
-  ui['save-list'].hidden = !withTxt || !canChooseFolder;
+  ui['save-list'].hidden = !withTxt || !canChooseFolder || !!batch?.saved;
   ui['save-list'].disabled = busy || !batch || batch.saved;
-  ui['download-list'].hidden = !withTxt || !batch?.directory;
+  ui['download-list'].hidden = !withTxt || !batch?.directory || batch.saved;
   ui['download-list'].disabled = busy;
 }
 
@@ -60,7 +59,7 @@ async function copyBatch(current, manual = false) {
   }
   if (batch !== current || busy) return;
   if (copied) {
-    showStatus('Nomi copiati negli appunti. Puoi incollarli con Ctrl+V.');
+    showStatus('Copiato negli appunti');
   } else if (manual) {
     showStatus('L’elenco è selezionato. Premi Ctrl+C per copiarlo.', 'error');
   } else {
@@ -75,6 +74,7 @@ function formatList(entries) {
 
 function importEntries(entries, directory = null) {
   if (!entries.length) return;
+  ui['create-txt'].checked = false;
   batch = {
     entries,
     directory,
@@ -82,7 +82,7 @@ function importEntries(entries, directory = null) {
     text: formatList(entries)
   };
   render();
-  showStatus('Elenco pronto.');
+  showStatus('');
   void copyBatch(batch);
 }
 
@@ -276,6 +276,7 @@ async function chooseFolder(listContents) {
   if (contents?.length) importEntries(contents, directory);
   else if (contents) {
     batch = null;
+    ui['create-txt'].checked = false;
     render();
     showStatus('La cartella è vuota.');
   }
@@ -374,14 +375,17 @@ ui['include-extensions'].addEventListener('change', () => {
 ui['create-txt'].checked = false;
 ui['create-txt'].addEventListener('change', () => {
   render();
-  if (ui['create-txt'].checked && !canChooseFolder) showStatus('Per avere il TXT, apri FILEst in Chrome o Edge.', 'error');
+  if (!ui['create-txt'].checked) return;
+  if (canChooseFolder) void saveInFolder();
+  else showStatus('Per avere il TXT, apri FILEst in Chrome o Edge.', 'error');
 });
 ui['save-list'].addEventListener('click', saveInFolder);
 ui['copy-list'].addEventListener('click', () => { if (batch) void copyBatch(batch, true); });
 ui['clear-list'].addEventListener('click', () => {
   batch = null;
+  ui['create-txt'].checked = false;
   render();
-  showStatus('Elenco svuotato.');
+  showStatus('');
   ui['select-files'].focus();
 });
 

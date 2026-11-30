@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f6f1">
+  <meta name="theme-color" content="#f3f7f4">
   <meta name="description" content="Copia i nomi di file e cartelle e crea un TXT quando ti serve.">
   <title>FILEst — Elenco nomi file</title>
   <link rel="icon" href="./assets/icon-192.png">
@@ -19,46 +19,38 @@
     <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
-    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
   </svg>
   <header class="site-header shell">
-    <a class="wordmark" href="./" aria-label="FILEst, pagina iniziale"><img src="./assets/icon-192.png" width="38" height="38" alt=""><span>FILE<span>st</span></span></a>
+    <h1 class="wordmark"><img src="./assets/icon-192.png" width="36" height="36" alt="">FILEst</h1>
     <div class="header-actions">
       <button class="text-button" id="install-app" type="button" hidden><svg class="icon"><use href="#icon-download"/></svg> Installa app web</button>
       <a class="text-button" href="./FILEst-Windows.zip" download><svg class="icon"><use href="#icon-download"/></svg> Scarica per Windows</a>
     </div>
   </header>
   <main class="shell">
-    <section class="intro" aria-labelledby="title">
-      <h1 id="title">Dai file<br> <span>all’elenco.</span></h1>
-      <p>Seleziona o trascina file e cartelle. FILEst copia i nomi negli appunti e crea un TXT quando ti serve.</p>
-    </section>
     <div class="workspace">
-      <section class="panel input-panel" aria-labelledby="input-title">
-        <header class="panel-heading"><h2 id="input-title">Aggiungi file e cartelle</h2></header>
-        <div id="drop-zone" class="drop-zone">
-          <div class="file-art" aria-hidden="true"><i></i><div><svg class="icon"><use href="#icon-file"/></svg></div></div>
-          <p class="drop-title">Trascina qui file e cartelle</p>
-          <div class="source-actions">
-            <button id="select-files" class="button primary" type="button"><svg class="icon"><use href="#icon-folder"/></svg> <span id="select-label">Seleziona file e cartelle</span></button>
-            <button id="list-folder" class="text-button" type="button" hidden>Elenca il contenuto di una cartella</button>
-          </div>
-          <input id="file-input" type="file" multiple hidden>
+      <section id="drop-zone" class="drop-zone" aria-label="Aggiungi file e cartelle">
+        <div class="drop-title"><span class="drop-icon"><svg class="icon" aria-hidden="true"><use href="#icon-file"/></svg></span> <span>Trascina file e cartelle</span></div>
+        <div class="source-actions">
+          <button id="select-files" class="button primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg> <span id="select-label">Seleziona file e cartelle</span></button>
+          <button id="list-folder" class="button secondary" type="button" hidden>Elenca cartella</button>
         </div>
+        <input id="file-input" type="file" multiple hidden>
       </section>
       <section class="panel result-panel" aria-labelledby="result-title">
-        <header class="panel-heading"><h2 id="result-title">Elenco nomi</h2><span class="file-count" id="file-count">0 elementi</span></header>
-        <div class="preview" id="preview">
-          <div class="empty" id="empty-list"><svg class="icon"><use href="#icon-file"/></svg><p>L’elenco apparirà qui</p></div>
-          <textarea id="file-list" aria-label="Elenco dei nomi di file e cartelle" spellcheck="false" readonly hidden></textarea>
+        <header class="panel-heading"><h2 id="result-title">Elenco nomi</h2><span class="file-count" id="file-count" aria-live="polite">0 elementi</span></header>
+        <div class="preview">
+          <textarea id="file-list" aria-label="Elenco dei nomi di file e cartelle" spellcheck="false" readonly></textarea>
         </div>
-        <label class="txt-option"><input id="include-extensions" type="checkbox" autocomplete="off"> Includi le estensioni dei file</label>
-        <label class="txt-option"><input id="create-txt" type="checkbox" autocomplete="off"> Crea anche il file TXT</label>
+        <div class="options">
+          <label class="txt-option"><input id="include-extensions" type="checkbox" autocomplete="off"> Includi le estensioni dei file</label>
+          <label class="txt-option"><input id="create-txt" type="checkbox" autocomplete="off" disabled> Crea file TXT</label>
+        </div>
         <div class="result-actions">
           <button id="copy-list" class="button secondary" type="button" disabled><svg class="icon"><use href="#icon-copy"/></svg> Copia</button>
           <button id="save-list" class="button primary" type="button" disabled hidden><svg class="icon"><use href="#icon-folder"/></svg> Salva nella cartella</button>
           <button id="download-list" class="text-button" type="button" disabled hidden><svg class="icon"><use href="#icon-download"/></svg> Scarica TXT</button>
-          <button id="clear-list" class="text-button clear" type="button" disabled>Svuota</button>
+          <button id="clear-list" class="button secondary clear" type="button" disabled>Svuota</button>
         </div>
       </section>
     </div>
@@ -77,6 +69,5 @@
       <button id="picker-add" class="button primary" type="button" disabled>Aggiungi all’elenco</button>
     </div>
   </dialog>
-  <footer class="shell site-footer"><p><svg class="icon"><use href="#icon-lock"/></svg> I file e i nomi restano sul tuo dispositivo.</p></footer>
 </body>
 </html>

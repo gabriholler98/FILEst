@@ -19,14 +19,14 @@ namespace FILEst
 
         public string[] SelectedPaths { get; private set; }
 
-        public EntryPicker(string initialFolder, Icon icon)
+        public EntryPicker(string initialFolder, Icon icon, Font font)
         {
             Text = "Seleziona file e cartelle";
             Icon = icon;
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(710, 456);
             MinimumSize = new Size(585, 385);
-            Font = new Font("Segoe UI", 10);
+            Font = font;
             AutoScaleMode = AutoScaleMode.Font;
             ShowInTaskbar = false;
 
